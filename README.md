@@ -61,6 +61,60 @@ never shipped in the package. On this path the USB bridge is a small native
 daemon talking to the game over a socket, instead of the winelib module the
 other distros build, which means it doesn't care what Wine version you have.
 
+### NixOS / Nix
+
+The flake builds the shims and the USB daemon and wraps the launcher with Wine
+and everything else it calls, so there is nothing to install by hand:
+
+```bash
+nix run github:UberM1/funkey-one_linux
+```
+
+The first run needs a terminal: it creates a Wine prefix with .NET 4.8,
+downloads the game and the FunkeyOne installer, extracts the client and applies
+the fixes. Every later run starts the game directly, and the fixes are applied
+again whenever the package itself changes.
+
+On NixOS, add the flake as an input and enable the module. It installs
+`funkeyone` with its menu entry and the udev rule for the portal:
+
+```nix
+{
+  inputs.funkeyone.url = "github:UberM1/funkey-one_linux";
+  inputs.funkeyone.inputs.nixpkgs.follows = "nixpkgs";
+
+  outputs = {nixpkgs, funkeyone, ...}: {
+    nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
+      modules = [
+        funkeyone.nixosModules.default
+        {programs.funkeyone.enable = true;}
+      ];
+    };
+  };
+}
+```
+
+Without the module the game still runs, but the portal stays root-only until
+the rule in `70-funkeys-hub.rules` is installed some other way.
+
+| Path | Holds |
+|------|-------|
+| `~/.local/share/funkeyone/prefix` | the Wine prefix, unless `WINEPREFIX` is set |
+| `<Documents>/U.B. Funkeys` | the game, unless `FUNKEY_HOME` is set |
+| `~/.local/share/funkeyone/applied-build` | the package the fixes were last applied from; delete it to run the setup again |
+
+`FUNKEY_LOCAL_ZIP` and `FUNKEY_LOCAL_INSTALLER` point the setup at a game zip
+or an installer you already have, in place of the downloads.
+
+Since December 2026 funkeyone.com serves a new launcher-based setup (FunkeyOne
+Setup 1.1.3) that no longer embeds the client, so the extraction step stops
+with `ClientPayload.zip not found in installer`. Until the setup learns the new
+format, pass an earlier `UBFunkeys-Setup-x64.exe` through
+`FUNKEY_LOCAL_INSTALLER`.
+
+`funkeyone-portalcheck 1` checks the portal natively, outside Wine, and
+`nix develop` opens a shell with the compilers the `build.sh` scripts expect.
+
 ### Other distros
 
 ```bash
