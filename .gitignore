@@ -62,3 +62,6 @@ wineflash/original_inprocserver32.txt
 funkeyone-vm/
 # game-install backups the setup makes in place
 *.orig-backup
+
+# nix build output
+/result
